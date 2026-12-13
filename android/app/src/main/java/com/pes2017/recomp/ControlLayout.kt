@@ -113,7 +113,7 @@ class ControlLayout private constructor(
 
     companion object {
         private const val FILE_NAME = "controls.json"
-        private const val FORMAT_VERSION = 8
+        private const val FORMAT_VERSION = 9
 
         fun load(context: Context): ControlLayout {
             // The whole screen (the match is full screen, into the cutout), in
@@ -220,8 +220,9 @@ class ControlLayout private constructor(
                     place("a", ControlKind.BUTTON, NativeBridge.A, "A", -150f, -75f, 100f, 0.55f, sub = "PASS", sub2 = "PRESS"),
                     place("b", ControlKind.BUTTON, NativeBridge.B, "B", -65f, -170f, 100f, 0.55f, sub = "SHOOT", sub2 = "SLIDE"),
                     place("y", ControlKind.BUTTON, NativeBridge.Y, "Y", -185f, -200f, 84f, 0.55f, sub = "THROUGH", sub2 = "KEEPER"),
-                    place("rb", ControlKind.BUTTON, NativeBridge.RB, "RB", -300f, -75f, 96f, 0.5f, sub = "SPRINT"),
-                    place("lb", ControlKind.BUTTON, NativeBridge.LB, "LB", -320f, -200f, 64f, 0.45f, sub = "SWITCH"),
+                    // Sprint is the move stick pushed to its rim (TouchOverlayView); the button is for the editor.
+                    place("rb", ControlKind.BUTTON, NativeBridge.RB, "RB", -300f, -75f, 96f, 0.5f, visible = false, sub = "SPRINT"),
+                    place("lb", ControlKind.BUTTON, NativeBridge.LB, "LB", -285f, -90f, 72f, 0.45f, sub = "SWITCH"),
 
                     // The rest of the pad: hidden, the editor (pencil) shows them again.
                     place("x", ControlKind.BUTTON, NativeBridge.X, "X", -270f, -300f, 76f, 0.55f, visible = false, sub = "CROSS", sub2 = "TEAM PRESS"),
