@@ -113,7 +113,7 @@ class ControlLayout private constructor(
 
     companion object {
         private const val FILE_NAME = "controls.json"
-        private const val FORMAT_VERSION = 7
+        private const val FORMAT_VERSION = 8
 
         fun load(context: Context): ControlLayout {
             // The whole screen (the match is full screen, into the cutout), in
@@ -207,25 +207,26 @@ class ControlLayout private constructor(
             val centre = w / 2f
             // Football pad (eFootball / Dream League style): the left thumb has a
             // floating stick (TouchOverlayView: a touch anywhere on the left side
-            // starts it under the thumb), the right thumb has the four actions as
-            // a diamond named by what they do, Sprint and Switch beside them.
+            // starts it under the thumb), the right thumb has three big actions
+            // named by what they do, Sprint and a small Switch beside them.
             // Each action carries what it does in defence underneath.
             return ControlLayout(
                 mutableListOf(
                     // Left thumb: movement, the stick's resting place (it floats).
                     place("stick", ControlKind.STICK, 0, "LS", 150f, -140f, 170f, 0.35f),
 
-                    // Right thumb: the actions, PES 2017's own binding.
-                    place("a", ControlKind.BUTTON, NativeBridge.A, "A", -135f, -62f, 92f, 0.55f, sub = "PASS", sub2 = "PRESS"),
-                    place("b", ControlKind.BUTTON, NativeBridge.B, "B", -58f, -140f, 92f, 0.55f, sub = "SHOOT", sub2 = "SLIDE"),
-                    place("x", ControlKind.BUTTON, NativeBridge.X, "X", -212f, -140f, 80f, 0.55f, sub = "CROSS", sub2 = "TEAM PRESS"),
-                    place("y", ControlKind.BUTTON, NativeBridge.Y, "Y", -135f, -218f, 80f, 0.55f, sub = "THROUGH", sub2 = "KEEPER"),
+                    // Right thumb, Dream League style: three big actions in a triangle
+                    // and Sprint beside them. PES 2017's own binding.
+                    place("a", ControlKind.BUTTON, NativeBridge.A, "A", -150f, -75f, 100f, 0.55f, sub = "PASS", sub2 = "PRESS"),
+                    place("b", ControlKind.BUTTON, NativeBridge.B, "B", -65f, -170f, 100f, 0.55f, sub = "SHOOT", sub2 = "SLIDE"),
+                    place("y", ControlKind.BUTTON, NativeBridge.Y, "Y", -185f, -200f, 84f, 0.55f, sub = "THROUGH", sub2 = "KEEPER"),
+                    place("rb", ControlKind.BUTTON, NativeBridge.RB, "RB", -300f, -75f, 96f, 0.5f, sub = "SPRINT"),
+                    place("lb", ControlKind.BUTTON, NativeBridge.LB, "LB", -320f, -200f, 64f, 0.45f, sub = "SWITCH"),
 
-                    // Sprint where the thumb rolls onto it from pass, Switch above it.
-                    place("rb", ControlKind.BUTTON, NativeBridge.RB, "RB", -305f, -70f, 86f, 0.5f, sub = "SPRINT"),
-                    place("lb", ControlKind.BUTTON, NativeBridge.LB, "LB", -310f, -200f, 70f, 0.5f, sub = "SWITCH"),
-                    place("rt", ControlKind.TRIGGER, 1, "RT", -55f, -262f, 60f, 0.45f),
-                    place("lt", ControlKind.TRIGGER, 0, "LT", 44f, 76f, 56f, 0.4f),
+                    // The rest of the pad: hidden, the editor (pencil) shows them again.
+                    place("x", ControlKind.BUTTON, NativeBridge.X, "X", -270f, -300f, 76f, 0.55f, visible = false, sub = "CROSS", sub2 = "TEAM PRESS"),
+                    place("rt", ControlKind.TRIGGER, 1, "RT", -55f, -300f, 60f, 0.45f, visible = false),
+                    place("lt", ControlKind.TRIGGER, 0, "LT", 44f, 76f, 56f, 0.4f, visible = false),
 
                     // Skill stick and stick clicks: for the editor, hidden until wanted.
                     place("right_stick", ControlKind.STICK, 1, "RS", -420f, -150f, 100f, 0.40f, visible = false),
@@ -233,8 +234,8 @@ class ControlLayout private constructor(
                     place("r3", ControlKind.BUTTON, NativeBridge.R3, "R3", -320f, -45f, 52f, visible = false),
 
                     // Menus have to be found at a glance in a football game.
-                    place("start", ControlKind.BUTTON, NativeBridge.START, "START", centre + 60f, 37f, 54f, 0.75f),
-                    place("back", ControlKind.BUTTON, NativeBridge.BACK, "SELECT", centre - 40f, 37f, 54f, 0.75f),
+                    place("start", ControlKind.BUTTON, NativeBridge.START, "START", centre, 37f, 54f, 0.75f),
+                    place("back", ControlKind.BUTTON, NativeBridge.BACK, "SELECT", centre - 80f, 37f, 54f, 0.75f, visible = false),
                 ),
                 widthDp, heightDp,
             )
