@@ -565,7 +565,7 @@ namespace
     void Letterbox(uint32_t frameWidth, uint32_t frameHeight, VkOffset3D& from, VkOffset3D& to)
     {
         static const double aspect = env::Real("PES17_ASPECT");
-        if (aspect > 16.0 / 9.0 + 0.01 && aspect <= 3.0)
+        if (aspect >= 1.3 && std::fabs(aspect - 16.0 / 9.0) > 0.01 && aspect <= 3.0)
             frameWidth = std::max(uint32_t(frameHeight * aspect + 0.5), 1u);
         const uint64_t byWidth = uint64_t(g.extent.width) * frameHeight;
         const uint64_t byHeight = uint64_t(g.extent.height) * frameWidth;

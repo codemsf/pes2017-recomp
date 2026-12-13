@@ -1,4 +1,5 @@
 #include <ppc_recomp_shared.h>
+#include <cmath>
 #include "title.h"
 #include "guest_memory.h"
 #include "guest.h"
@@ -137,7 +138,9 @@ namespace
     void Widen()
     {
         const double aspect = env::Real("PES17_ASPECT");
-        if (aspect <= 16.0 / 9.0 + 0.01 || aspect > 3.0) return;
+        // 16:10 tablets (1.6) are narrower than 16:9: the same trick holds, the
+        // cameras take the screen's aspect and the frame is stretched to it.
+        if (aspect < 1.3 || std::fabs(aspect - 16.0 / 9.0) <= 0.01 || aspect > 3.0) return;
         const float value = float(aspect);
         uint32_t bits;
         std::memcpy(&bits, &value, 4);
