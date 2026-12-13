@@ -245,6 +245,12 @@
     <string name="hud_level_hint">The readout in the top-left corner of a match. Minimal: frames per second. Normal: adds frame time and temperature. Complete: adds CPU, memory and textures on a second line. Also in a match: pause and choose \u201cPerformance HUD\u201d.</string>
     <string name="hud_menu">Performance HUD</string>
     <string name="button_style">Button labels</string>
+    <string name="control_mode">On-screen controls</string>
+    <string name="control_mode_football">Football (custom)</string>
+    <string name="control_mode_classic">Normal controller</string>
+    <string name="control_mode_hint">Football: locked move stick (pushed to the rim = sprint), Pass held and dragged = press with sprint in that direction. Normal: the pad as on a real controller. Each keeps its own arrangement.</string>
+    <string name="control_mode_to_classic">Controls: switch to normal controller</string>
+    <string name="control_mode_to_football">Controls: switch to football (custom)</string>
     <string name="button_style_playstation">PlayStation (\u2715 \u25CB \u25A1 \u25B3)</string>
     <string name="button_style_xbox">Xbox (A B X Y)</string>
     <string name="arrange_controls">Arrange on-screen controls</string>

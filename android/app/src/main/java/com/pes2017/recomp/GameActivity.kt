@@ -896,6 +896,10 @@ class GameActivity : AppCompatActivity(), NativeListener {
                 if (Macro.playing) Macro.stopPlayback() else pickMacro()
             })
         }
+        labels.add(getString(if (prefs.footballPad) R.string.control_mode_to_classic else R.string.control_mode_to_football) to { _: android.content.DialogInterface ->
+            prefs.footballPad = !prefs.footballPad
+            overlay.layout = ControlLayout.load(this)
+        })
         labels.add(getString(if (prefs.touchControls) R.string.hide_touch_controls else R.string.show_touch_controls) to { _: android.content.DialogInterface -> setTouchControls(!prefs.touchControls) })
         labels.add(getString(if (prefs.gamepadEnabled) R.string.disable_gamepad else R.string.enable_gamepad) to { _: android.content.DialogInterface -> setGamepad(!prefs.gamepadEnabled) })
         labels.add(getString(R.string.qg_menu) to { _: android.content.DialogInterface ->

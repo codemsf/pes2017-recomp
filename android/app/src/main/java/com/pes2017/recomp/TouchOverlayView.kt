@@ -78,11 +78,18 @@ class TouchOverlayView @JvmOverloads constructor(
     // every phone shooter does, and what a player expects.
     private val claims = HashMap<Int, ControlElement>()
     private val stickPositions = HashMap<String, FloatArray>()   // id -> normalised x, y
-    // Where a floating stick's base is while a thumb holds it (px), eFootball /
-    // Dream League style: it starts under the thumb and follows past the rim.
-    private val stickOrigins = HashMap<String, FloatArray>()
-    // Floating sticks pushed out to the rim: sprint (the pad's RB) is held for them.
+    // The football pad's move stick pushed out to the rim: sprint (the pad's RB) is held for it.
     private val sprinting = HashSet<String>()
+    // Football pad: Pass / Press held and dragged steers the player (left stick)
+    // with sprint held, so a press can be aimed. Null while not dragged.
+    private var pressSteer: FloatArray? = null
+    private var pressPointer = -1
+    private var pressStartX = 0f
+    private var pressStartY = 0f
+
+    /** The football pad's behaviour (locked two-step stick, drag-to-press) is on. */
+    private val football get() = layout.football
+    private fun isMoveStick(element: ControlElement) = football && element.id == "stick"
     private val held = HashSet<String>()
     private val toggled = HashSet<String>()
     private var lookPointer = -1
@@ -214,6 +221,12 @@ class TouchOverlayView @JvmOverloads constructor(
                 ControlKind.LOOK -> Unit   // sent as deltas, not as a stick
             }
         }
+        // Press dragged: the drag steers and sprints, over whatever the stick says.
+        pressSteer?.let {
+            buttons = buttons or NativeBridge.RB
+            leftX = it[0]
+            leftY = it[1]
+        }
         // A macro is playing: the fingers are not heard, so a run repeats exactly.
         if (Macro.playing) return
         val lx = leftX.coerceIn(-1f, 1f); val ly = leftY.coerceIn(-1f, 1f)
@@ -226,8 +239,9 @@ class TouchOverlayView @JvmOverloads constructor(
     fun releaseEverything() {
         claims.clear()
         stickPositions.clear()
-        stickOrigins.clear()
         sprinting.clear()
+        pressSteer = null
+        pressPointer = -1
         held.clear()
         // Toggles survive a pause -- a player who was aiming down sights
         // before the phone rang is still aiming when they come back -- but
@@ -272,8 +286,9 @@ class TouchOverlayView @JvmOverloads constructor(
                         continue
                     }
                     val element = claims[id] ?: continue
-                    when (element.kind) {
-                        ControlKind.STICK -> { moveStick(element, x, y); changed = true }
+                    when {
+                        element.kind == ControlKind.STICK -> { moveStick(element, x, y); changed = true }
+                        id == pressPointer -> { steerPress(x, y); changed = true }
                         else -> Unit
                     }
                 }
@@ -306,16 +321,38 @@ class TouchOverlayView @JvmOverloads constructor(
         } catch (_: Throwable) {}
     }
 
-    /** The move stick takes a touch on the free left part of the screen. */
-    private fun floatingStickFor(x: Float): ControlElement? {
-        if (x > width * FLOAT_ZONE) return null
+    /**
+     * Football pad: the move stick stays where it is, but takes a touch from a
+     * generous ring around it, so a thumb that lands a little off still moves.
+     */
+    private fun stickNear(x: Float, y: Float): ControlElement? {
+        if (!football) return null
         val stick = layout.find("stick") ?: return null
         if (!stick.visible || claims.containsValue(stick)) return null
+        if (hypot(x - centreX(stick), y - centreY(stick)) > radius(stick) * STICK_GRAB) return null
         return stick
     }
 
+    /** Pass / Press dragged past a little slack: steer there with sprint held. */
+    private fun steerPress(x: Float, y: Float) {
+        val dx = x - pressStartX
+        val dy = y - pressStartY
+        val d = hypot(dx, dy)
+        val start = PRESS_DRAG_START * density
+        if (d < (if (pressSteer == null) start else start * 0.6f)) {
+            pressSteer = null
+            return
+        }
+        val reach = PRESS_DRAG_REACH * density
+        var sx = dx / reach
+        var sy = -dy / reach
+        val n = hypot(sx, sy)
+        if (n > 1f) { sx /= n; sy /= n }
+        pressSteer = floatArrayOf(sx, sy)
+    }
+
     private fun press(pointerId: Int, x: Float, y: Float): Boolean {
-        val element = elementAt(x, y) ?: floatingStickFor(x) ?: return false
+        val element = elementAt(x, y) ?: stickNear(x, y) ?: return false
         if (element.kind == ControlKind.LOOK) {
             lookPointer = pointerId
             lookLastX = x
@@ -325,12 +362,14 @@ class TouchOverlayView @JvmOverloads constructor(
         triggerHaptic()
         claims[pointerId] = element
         when (element.kind) {
-            ControlKind.STICK -> {
-                // The move stick floats: its base goes where the thumb landed.
-                if (element.id == "stick") stickOrigins[element.id] = floatArrayOf(x, y)
-                moveStick(element, x, y)
-            }
+            ControlKind.STICK -> moveStick(element, x, y)
             ControlKind.BUTTON, ControlKind.TRIGGER -> {
+                if (football && element.id == "a" && !element.toggle) {
+                    pressPointer = pointerId
+                    pressStartX = x
+                    pressStartY = y
+                    pressSteer = null
+                }
                 if (element.toggle) {
                     if (!toggled.remove(element.id)) toggled.add(element.id)
                 } else {
@@ -349,10 +388,13 @@ class TouchOverlayView @JvmOverloads constructor(
             return false
         }
         val element = claims.remove(pointerId) ?: return false
+        if (pointerId == pressPointer) {
+            pressPointer = -1
+            pressSteer = null
+        }
         when (element.kind) {
             ControlKind.STICK -> {
                 stickPositions.remove(element.id)
-                stickOrigins.remove(element.id)
                 sprinting.remove(element.id)
             }
             else -> held.remove(element.id)
@@ -368,28 +410,20 @@ class TouchOverlayView @JvmOverloads constructor(
         if (dx != 0f || dy != 0f) NativeBridge.nativeLookDelta(dx, dy)
     }
 
-    private fun stickX(element: ControlElement) = stickOrigins[element.id]?.get(0) ?: centreX(element)
-    private fun stickY(element: ControlElement) = stickOrigins[element.id]?.get(1) ?: centreY(element)
-
     private fun moveStick(element: ControlElement, x: Float, y: Float) {
-        // A floating stick reaches full deflection sooner, so a thumb on glass
+        // The football stick reaches full deflection sooner, so a thumb on glass
         // does not have to travel as far as on a real stick.
-        val origin = stickOrigins[element.id]
-        val r = radius(element) * (if (origin != null) FLOAT_REACH else 1f)
-        var dx = (x - stickX(element)) / r
+        val twoStep = isMoveStick(element)
+        val r = radius(element) * (if (twoStep) FLOAT_REACH else 1f)
+        var dx = (x - centreX(element)) / r
         // The guest's Y points up; the screen's points down.
-        var dy = -(y - stickY(element)) / r
+        var dy = -(y - centreY(element)) / r
         val raw = hypot(dx, dy)
-        if (origin != null) {
+        if (twoStep) {
             // Two steps, as in a phone shooter: up to full deflection the player
-            // runs at the stick's speed; pushed on out to the base's rim the
-            // stick holds sprint as well. Past the rim the base follows the thumb,
-            // so a long drag keeps sprinting; pulling back inside lets go.
-            if (raw > SPRINT_AT) {
-                val pull = (raw - SPRINT_AT) / raw
-                origin[0] += (x - origin[0]) * pull
-                origin[1] += (y - origin[1]) * pull
-            }
+            // runs at the stick's speed; pushed on out to the base's rim (or past
+            // it) the stick holds sprint as well; pulling back inside lets go.
+            // The base stays locked where it is.
             if (raw >= SPRINT_AT * 0.97f) sprinting.add(element.id)
             else if (raw < SPRINT_RELEASE) sprinting.remove(element.id)
         }
@@ -549,6 +583,7 @@ class TouchOverlayView @JvmOverloads constructor(
                 ControlKind.STICK -> drawStick(canvas, element, alpha, faded)
                 ControlKind.BUTTON, ControlKind.TRIGGER -> drawButton(canvas, element, alpha, faded)
             }
+            if (!editing && element.id == "a" && pressSteer != null) drawPressSteer(canvas, element)
             if (editing && element === selected) drawSelection(canvas, element)
         }
     }
@@ -588,9 +623,13 @@ class TouchOverlayView @JvmOverloads constructor(
         private const val PS_TRIANGLE = 0xFF1E8C6B.toInt()
         private const val PS_TRIANGLE_GLOW = 0xFF4FD1A5.toInt()
 
-        /** The share of the screen's width, from the left, where a touch starts the move stick. */
-        private const val FLOAT_ZONE = 0.42f
-        /** A floating stick is at full deflection this far out, as a share of its radius. */
+        /** The football stick takes a touch this far out, as a share of its radius. */
+        private const val STICK_GRAB = 1.6f
+        /** Pass / Press dragged this far (dp) starts steering the press... */
+        private const val PRESS_DRAG_START = 18f
+        /** ...and is at full deflection this far (dp). */
+        private const val PRESS_DRAG_REACH = 55f
+        /** The football stick is at full deflection this far out, as a share of its radius. */
         private const val FLOAT_REACH = 0.70f
         private const val DEAD_ZONE = 0.12f
         /** Pushed this far (in full deflections) the floating stick also sprints: the base's rim. */
@@ -827,6 +866,31 @@ class TouchOverlayView @JvmOverloads constructor(
         }
     }
 
+    /** Pass / Press being dragged: a yellow ring, a knob toward the drag, and PRESS SPRINT beside it. */
+    private fun drawPressSteer(canvas: Canvas, element: ControlElement) {
+        val steer = pressSteer ?: return
+        val r = radius(element)
+        val cx = centreX(element)
+        val cy = centreY(element)
+        val yellow = Color.argb(255, 250, 204, 21)
+        stroke.color = yellow
+        stroke.strokeWidth = max(3f, 4f * density)
+        canvas.drawCircle(cx, cy, r * 1.08f, stroke)
+        val kx = cx + steer[0] * r * 1.08f
+        val ky = cy - steer[1] * r * 1.08f
+        notchPaint.color = yellow
+        notchPaint.strokeWidth = max(2f, 3f * density)
+        canvas.drawLine(cx, cy, kx, ky, notchPaint)
+        fill.color = yellow
+        canvas.drawCircle(kx, ky, 9f * density, fill)
+        subText.textSize = 14f * density
+        subText.color = yellow
+        // Left of the button: above it is Through, below it the screen's edge.
+        subText.textAlign = Paint.Align.RIGHT
+        canvas.drawText("PRESS SPRINT", cx - r * 1.08f - 10f * density, cy - (subText.descent() + subText.ascent()) * 0.5f, subText)
+        subText.textAlign = Paint.Align.CENTER
+    }
+
     /** The PlayStation face symbol for a face button's id, drawn as lines so no font is needed. */
     private fun drawPsSymbol(canvas: Canvas, id: String, cx: Float, cy: Float, size: Float, color: Int) {
         highlightPaint.color = color
@@ -851,8 +915,8 @@ class TouchOverlayView @JvmOverloads constructor(
 
     private fun drawStick(canvas: Canvas, element: ControlElement, alpha: Float, faded: Boolean) {
         val r = radius(element)
-        val cx = stickX(element)
-        val cy = stickY(element)
+        val cx = centreX(element)
+        val cy = centreY(element)
         val fadeFactor = if (faded) 0.45f else 1f
         val position = stickPositions[element.id]
         val isDeflected = position != null
@@ -891,7 +955,7 @@ class TouchOverlayView @JvmOverloads constructor(
             subText.textSize = 15f * density
             subText.color = stroke.color
             canvas.drawText("SPRINT", cx, cy - r - 10f * density, subText)
-        } else if (stickOrigins.containsKey(element.id)) {
+        } else if (isMoveStick(element) && claims.containsValue(element)) {
             // Where sprint starts, faint, while the stick is held.
             stroke.color = Color.argb((alpha * fadeFactor * 120).toInt().coerceIn(0, 255), 250, 204, 21)
             stroke.strokeWidth = max(1.5f, 1.5f * density)

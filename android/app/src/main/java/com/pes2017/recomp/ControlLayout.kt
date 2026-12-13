@@ -58,18 +58,20 @@ class ControlLayout private constructor(
     /** The window the defaults were laid out for, so a reset puts things back there. */
     private val widthDp: Float,
     private val heightDp: Float,
+    /** The football pad (locked two-step stick, drag-to-press) or the plain controller. */
+    val football: Boolean = true,
 ) {
 
     fun find(id: String): ControlElement? = elements.firstOrNull { it.id == id }
 
     fun resetAll() {
-        val fresh = defaults(widthDp, heightDp)
+        val fresh = defaults(widthDp, heightDp, football)
         elements.clear()
         elements.addAll(fresh.elements)
     }
 
     fun reset(id: String) {
-        val fresh = defaults(widthDp, heightDp).find(id) ?: return
+        val fresh = defaults(widthDp, heightDp, football).find(id) ?: return
         val index = elements.indexOfFirst { it.id == id }
         if (index >= 0) elements[index] = fresh
     }
@@ -95,11 +97,12 @@ class ControlLayout private constructor(
 
     fun save(context: Context) {
         try {
-            val file = File(context.filesDir, FILE_NAME)
+            val name = fileName(football)
+            val file = File(context.filesDir, name)
             // Written beside and moved into place: a layout being saved as
             // the process is killed must not leave a half-written file that
             // the next start cannot read.
-            val temporary = File(context.filesDir, "$FILE_NAME.part")
+            val temporary = File(context.filesDir, "$name.part")
             temporary.writeText(toJson())
             if (!temporary.renameTo(file)) {
                 file.writeText(toJson())
@@ -113,7 +116,11 @@ class ControlLayout private constructor(
 
     companion object {
         private const val FILE_NAME = "controls.json"
-        private const val FORMAT_VERSION = 10
+        private const val CLASSIC_FILE_NAME = "controls_classic.json"
+        private const val FORMAT_VERSION = 12
+
+        /** Each style keeps its own arrangement. */
+        private fun fileName(football: Boolean) = if (football) FILE_NAME else CLASSIC_FILE_NAME
 
         fun load(context: Context): ControlLayout {
             // The whole screen (the match is full screen, into the cutout), in
@@ -132,8 +139,9 @@ class ControlLayout private constructor(
             }
             val widthDp = max(widthPx, heightPx) / metrics.density
             val heightDp = min(widthPx, heightPx) / metrics.density
-            val layout = defaults(widthDp, heightDp)
-            val file = File(context.filesDir, FILE_NAME)
+            val football = Prefs(context).footballPad
+            val layout = defaults(widthDp, heightDp, football)
+            val file = File(context.filesDir, fileName(football))
             if (!file.exists()) return layout
             try {
                 val root = JSONObject(file.readText())
@@ -162,7 +170,7 @@ class ControlLayout private constructor(
                     element.toggle = item.optBoolean("toggle", element.toggle)
                 }
             } catch (_: Throwable) {
-                return defaults(widthDp, heightDp)
+                return defaults(widthDp, heightDp, football)
             }
             return layout
         }
@@ -189,7 +197,7 @@ class ControlLayout private constructor(
          * The game's default binding, for reference: Cross short pass, Circle lofted
          * pass / cross, Square shoot, Triangle through pass, R1 sprint, L1 change player.
          */
-        fun defaults(widthDp: Float = 800f, heightDp: Float = 360f): ControlLayout {
+        fun defaults(widthDp: Float = 800f, heightDp: Float = 360f, football: Boolean = true): ControlLayout {
             val w = max(widthDp, 320f)
             val h = max(heightDp, 240f)
 
@@ -205,14 +213,36 @@ class ControlLayout private constructor(
             )
 
             val centre = w / 2f
+            if (!football) {
+                // The plain controller: every button where a real pad has it.
+                return ControlLayout(
+                    mutableListOf(
+                        place("stick", ControlKind.STICK, 0, "LS", 95f, -95f, 150f, 0.40f),
+                        place("a", ControlKind.BUTTON, NativeBridge.A, "A", -110f, -52f, 68f),
+                        place("b", ControlKind.BUTTON, NativeBridge.B, "B", -52f, -110f, 68f),
+                        place("x", ControlKind.BUTTON, NativeBridge.X, "X", -168f, -110f, 68f),
+                        place("y", ControlKind.BUTTON, NativeBridge.Y, "Y", -110f, -168f, 68f),
+                        place("lt", ControlKind.TRIGGER, 0, "LT", 44f, 76f, 56f),
+                        place("lb", ControlKind.BUTTON, NativeBridge.LB, "LB", 110f, 76f, 56f),
+                        place("rb", ControlKind.BUTTON, NativeBridge.RB, "RB", -110f, 76f, 56f),
+                        place("rt", ControlKind.TRIGGER, 1, "RT", -44f, 76f, 56f),
+                        place("right_stick", ControlKind.STICK, 1, "RS", -250f, -170f, 100f, 0.40f),
+                        place("l3", ControlKind.BUTTON, NativeBridge.L3, "L3", 200f, -40f, 52f, visible = false),
+                        place("r3", ControlKind.BUTTON, NativeBridge.R3, "R3", -320f, -45f, 52f, visible = false),
+                        place("start", ControlKind.BUTTON, NativeBridge.START, "START", centre + 60f, 37f, 54f, 0.75f),
+                        place("back", ControlKind.BUTTON, NativeBridge.BACK, "SELECT", centre - 40f, 37f, 54f, 0.75f),
+                    ),
+                    widthDp, heightDp, football = false,
+                )
+            }
             // Football pad (eFootball / Dream League style): the left thumb has a
-            // floating stick (TouchOverlayView: a touch anywhere on the left side
-            // starts it under the thumb), the right thumb has the four face buttons
+            // locked two-step stick (TouchOverlayView: a generous touch area around
+            // it, pushed to the rim it sprints), the right thumb has the four face buttons
             // named by what they do and a small Switch beside them.
             // Each action carries what it does in defence underneath.
             return ControlLayout(
                 mutableListOf(
-                    // Left thumb: movement, the stick's resting place (it floats).
+                    // Left thumb: movement, locked where it is.
                     place("stick", ControlKind.STICK, 0, "LS", 150f, -140f, 170f, 0.35f),
 
                     // Right thumb: the four face buttons as the pad's diamond, named by
@@ -237,10 +267,12 @@ class ControlLayout private constructor(
                     place("r3", ControlKind.BUTTON, NativeBridge.R3, "R3", -320f, -45f, 52f, visible = false),
 
                     // Menus have to be found at a glance in a football game.
-                    place("start", ControlKind.BUTTON, NativeBridge.START, "START", centre, 37f, 54f, 0.75f),
-                    place("back", ControlKind.BUTTON, NativeBridge.BACK, "SELECT", centre - 80f, 37f, 54f, 0.75f, visible = false),
+                    // Start along the bottom, left of the radar (bottom centre, about
+                    // 180 dp wide) and right of the player's name bar.
+                    place("start", ControlKind.BUTTON, NativeBridge.START, "START", centre - 200f, -40f, 54f, 0.75f),
+                    place("back", ControlKind.BUTTON, NativeBridge.BACK, "SELECT", centre - 270f, -40f, 54f, 0.75f, visible = false),
                 ),
-                widthDp, heightDp,
+                widthDp, heightDp, football = true,
             )
         }
 

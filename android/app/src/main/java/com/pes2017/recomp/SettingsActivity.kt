@@ -103,6 +103,9 @@ class SettingsActivity : AppCompatActivity() {
         switch(R.id.touch, prefs.touchControls) { prefs.touchControls = it }
         switch(R.id.gamepad, prefs.gamepadEnabled) { prefs.gamepadEnabled = it }
         switch(R.id.vibration, prefs.vibration) { prefs.vibration = it }
+        val controlMode: android.widget.RadioGroup = findViewById(R.id.control_mode)
+        controlMode.check(if (prefs.footballPad) R.id.control_mode_football else R.id.control_mode_classic)
+        controlMode.setOnCheckedChangeListener { _, id -> prefs.footballPad = id == R.id.control_mode_football }
         val buttonStyle: android.widget.RadioGroup = findViewById(R.id.button_style)
         buttonStyle.check(if (prefs.playStationButtons) R.id.button_style_playstation else R.id.button_style_xbox)
         buttonStyle.setOnCheckedChangeListener { _, id -> prefs.playStationButtons = id == R.id.button_style_playstation }

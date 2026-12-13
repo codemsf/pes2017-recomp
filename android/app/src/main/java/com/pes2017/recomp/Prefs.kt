@@ -277,6 +277,16 @@ class Prefs(context: Context) {
         get() = store.getBoolean(KEY_VIBRATION, true)
         set(value) = store.edit().putBoolean(KEY_VIBRATION, value).apply()
 
+    /**
+     * The on-screen pad's style: the football pad (true, default: locked two-step
+     * move stick, Pass/Lob/Shoot/Through, Press drag-to-steer) or the plain
+     * controller (false: the pad as on a real Xbox / PlayStation controller).
+     * Each keeps its own arranged layout.
+     */
+    var footballPad: Boolean
+        get() = store.getBoolean(KEY_FOOTBALL_PAD, true)
+        set(value) = store.edit().putBoolean(KEY_FOOTBALL_PAD, value).apply()
+
     /** On-screen button names: PlayStation (Cross, Circle, L1) by default, or Xbox (A, B, LB). */
     var playStationButtons: Boolean
         get() = store.getString(KEY_BUTTON_STYLE, STYLE_PLAYSTATION) != STYLE_XBOX
@@ -399,6 +409,7 @@ class Prefs(context: Context) {
         private const val KEY_TOUCH = "touchControls"
         private const val KEY_GAMEPAD = "gamepad"
         private const val KEY_PAD_P2 = "padAsPlayer2"
+        private const val KEY_FOOTBALL_PAD = "footballPad"
         private const val KEY_VIBRATION = "vibration"
         private const val KEY_BUTTON_STYLE = "buttonStyle"
         private const val STYLE_PLAYSTATION = "playstation"
