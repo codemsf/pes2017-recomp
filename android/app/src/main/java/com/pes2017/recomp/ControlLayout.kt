@@ -113,7 +113,7 @@ class ControlLayout private constructor(
 
     companion object {
         private const val FILE_NAME = "controls.json"
-        private const val FORMAT_VERSION = 6
+        private const val FORMAT_VERSION = 7
 
         fun load(context: Context): ControlLayout {
             // The whole screen (the match is full screen, into the cutout), in
@@ -197,35 +197,38 @@ class ControlLayout private constructor(
             fun place(
                 id: String, kind: ControlKind, value: Int, label: String,
                 x: Float, y: Float, size: Float, alpha: Float = 0.45f, visible: Boolean = true,
+                sub: String = "", sub2: String = "",
             ) = ControlElement(
                 id, kind, value, label,
                 (if (x >= 0f) x else w + x) / w, (if (y >= 0f) y else h + y) / h,
-                size, alpha, visible,
+                size, alpha, visible, sub = sub, sub2 = sub2,
             )
 
             val centre = w / 2f
+            // Football pad (eFootball / Dream League style): the left thumb has a
+            // floating stick (TouchOverlayView: a touch anywhere on the left side
+            // starts it under the thumb), the right thumb has the four actions as
+            // a diamond named by what they do, Sprint and Switch beside them.
+            // Each action carries what it does in defence underneath.
             return ControlLayout(
                 mutableListOf(
-                    // Left thumb: movement.
-                    place("stick", ControlKind.STICK, 0, "LS", 95f, -95f, 150f, 0.40f),
+                    // Left thumb: movement, the stick's resting place (it floats).
+                    place("stick", ControlKind.STICK, 0, "LS", 150f, -140f, 170f, 0.35f),
 
-                    // Right thumb: the four actions as the pad's diamond.
-                    place("a", ControlKind.BUTTON, NativeBridge.A, "A", -110f, -52f, 68f),
-                    place("b", ControlKind.BUTTON, NativeBridge.B, "B", -52f, -110f, 68f),
-                    place("x", ControlKind.BUTTON, NativeBridge.X, "X", -168f, -110f, 68f),
-                    place("y", ControlKind.BUTTON, NativeBridge.Y, "Y", -110f, -168f, 68f),
+                    // Right thumb: the actions, PES 2017's own binding.
+                    place("a", ControlKind.BUTTON, NativeBridge.A, "A", -135f, -62f, 92f, 0.55f, sub = "PASS", sub2 = "PRESS"),
+                    place("b", ControlKind.BUTTON, NativeBridge.B, "B", -58f, -140f, 92f, 0.55f, sub = "SHOOT", sub2 = "SLIDE"),
+                    place("x", ControlKind.BUTTON, NativeBridge.X, "X", -212f, -140f, 80f, 0.55f, sub = "CROSS", sub2 = "TEAM PRESS"),
+                    place("y", ControlKind.BUTTON, NativeBridge.Y, "Y", -135f, -218f, 80f, 0.55f, sub = "THROUGH", sub2 = "KEEPER"),
 
-                    // The shoulders where a pad has them: L2 / L1 along the top left,
-                    // R1 / R2 along the top right, triggers outermost.
-                    place("lt", ControlKind.TRIGGER, 0, "LT", 44f, 76f, 56f),
-                    place("lb", ControlKind.BUTTON, NativeBridge.LB, "LB", 110f, 76f, 56f),
-                    place("rb", ControlKind.BUTTON, NativeBridge.RB, "RB", -110f, 76f, 56f),
-                    place("rt", ControlKind.TRIGGER, 1, "RT", -44f, 76f, 56f),
+                    // Sprint where the thumb rolls onto it from pass, Switch above it.
+                    place("rb", ControlKind.BUTTON, NativeBridge.RB, "RB", -305f, -70f, 86f, 0.5f, sub = "SPRINT"),
+                    place("lb", ControlKind.BUTTON, NativeBridge.LB, "LB", -310f, -200f, 70f, 0.5f, sub = "SWITCH"),
+                    place("rt", ControlKind.TRIGGER, 1, "RT", -55f, -262f, 60f, 0.45f),
+                    place("lt", ControlKind.TRIGGER, 0, "LT", 44f, 76f, 56f, 0.4f),
 
-                    // The skill stick, left of the actions.
-                    place("right_stick", ControlKind.STICK, 1, "RS", -250f, -170f, 100f, 0.40f),
-
-                    // Stick clicks: kept for the editor, hidden until wanted.
+                    // Skill stick and stick clicks: for the editor, hidden until wanted.
+                    place("right_stick", ControlKind.STICK, 1, "RS", -420f, -150f, 100f, 0.40f, visible = false),
                     place("l3", ControlKind.BUTTON, NativeBridge.L3, "L3", 200f, -40f, 52f, visible = false),
                     place("r3", ControlKind.BUTTON, NativeBridge.R3, "R3", -320f, -45f, 52f, visible = false),
 

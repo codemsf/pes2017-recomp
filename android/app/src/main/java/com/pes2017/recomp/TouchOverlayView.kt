@@ -78,6 +78,9 @@ class TouchOverlayView @JvmOverloads constructor(
     // every phone shooter does, and what a player expects.
     private val claims = HashMap<Int, ControlElement>()
     private val stickPositions = HashMap<String, FloatArray>()   // id -> normalised x, y
+    // Where a floating stick's base is while a thumb holds it (px), eFootball /
+    // Dream League style: it starts under the thumb and follows past the rim.
+    private val stickOrigins = HashMap<String, FloatArray>()
     private val held = HashSet<String>()
     private val toggled = HashSet<String>()
     private var lookPointer = -1
@@ -220,6 +223,7 @@ class TouchOverlayView @JvmOverloads constructor(
     fun releaseEverything() {
         claims.clear()
         stickPositions.clear()
+        stickOrigins.clear()
         held.clear()
         // Toggles survive a pause -- a player who was aiming down sights
         // before the phone rang is still aiming when they come back -- but
@@ -298,8 +302,16 @@ class TouchOverlayView @JvmOverloads constructor(
         } catch (_: Throwable) {}
     }
 
+    /** The move stick takes a touch on the free left part of the screen. */
+    private fun floatingStickFor(x: Float): ControlElement? {
+        if (x > width * FLOAT_ZONE) return null
+        val stick = layout.find("stick") ?: return null
+        if (!stick.visible || claims.containsValue(stick)) return null
+        return stick
+    }
+
     private fun press(pointerId: Int, x: Float, y: Float): Boolean {
-        val element = elementAt(x, y) ?: return false
+        val element = elementAt(x, y) ?: floatingStickFor(x) ?: return false
         if (element.kind == ControlKind.LOOK) {
             lookPointer = pointerId
             lookLastX = x
@@ -309,7 +321,11 @@ class TouchOverlayView @JvmOverloads constructor(
         triggerHaptic()
         claims[pointerId] = element
         when (element.kind) {
-            ControlKind.STICK -> moveStick(element, x, y)
+            ControlKind.STICK -> {
+                // The move stick floats: its base goes where the thumb landed.
+                if (element.id == "stick") stickOrigins[element.id] = floatArrayOf(x, y)
+                moveStick(element, x, y)
+            }
             ControlKind.BUTTON, ControlKind.TRIGGER -> {
                 if (element.toggle) {
                     if (!toggled.remove(element.id)) toggled.add(element.id)
@@ -330,7 +346,10 @@ class TouchOverlayView @JvmOverloads constructor(
         }
         val element = claims.remove(pointerId) ?: return false
         when (element.kind) {
-            ControlKind.STICK -> stickPositions.remove(element.id)
+            ControlKind.STICK -> {
+                stickPositions.remove(element.id)
+                stickOrigins.remove(element.id)
+            }
             else -> held.remove(element.id)
         }
         return true
@@ -344,13 +363,28 @@ class TouchOverlayView @JvmOverloads constructor(
         if (dx != 0f || dy != 0f) NativeBridge.nativeLookDelta(dx, dy)
     }
 
+    private fun stickX(element: ControlElement) = stickOrigins[element.id]?.get(0) ?: centreX(element)
+    private fun stickY(element: ControlElement) = stickOrigins[element.id]?.get(1) ?: centreY(element)
+
     private fun moveStick(element: ControlElement, x: Float, y: Float) {
-        val r = radius(element)
-        var dx = (x - centreX(element)) / r
+        // A floating stick reaches full deflection sooner, so a thumb on glass
+        // does not have to travel as far as on a real stick.
+        val origin = stickOrigins[element.id]
+        val r = radius(element) * (if (origin != null) FLOAT_REACH else 1f)
+        var dx = (x - stickX(element)) / r
         // The guest's Y points up; the screen's points down.
-        var dy = -(y - centreY(element)) / r
+        var dy = -(y - stickY(element)) / r
         val length = hypot(dx, dy)
-        if (length > 1f) { dx /= length; dy /= length }
+        if (length > 1f) {
+            dx /= length; dy /= length
+            // Past the rim the base is dragged along behind the thumb.
+            if (origin != null) {
+                origin[0] = x - dx * r
+                origin[1] = y + dy * r
+            }
+        }
+        // A small dead zone, so a resting thumb does not walk the player.
+        if (hypot(dx, dy) < DEAD_ZONE) { dx = 0f; dy = 0f }
         stickPositions[element.id] = floatArrayOf(dx, dy)
     }
 
@@ -542,6 +576,12 @@ class TouchOverlayView @JvmOverloads constructor(
         private const val PS_SQUARE_GLOW = 0xFFE58FD2.toInt()
         private const val PS_TRIANGLE = 0xFF1E8C6B.toInt()
         private const val PS_TRIANGLE_GLOW = 0xFF4FD1A5.toInt()
+
+        /** The share of the screen's width, from the left, where a touch starts the move stick. */
+        private const val FLOAT_ZONE = 0.42f
+        /** A floating stick is at full deflection this far out, as a share of its radius. */
+        private const val FLOAT_REACH = 0.70f
+        private const val DEAD_ZONE = 0.12f
     }
 
     private fun drawButton(canvas: Canvas, element: ControlElement, alpha: Float, faded: Boolean) {
@@ -643,7 +683,29 @@ class TouchOverlayView @JvmOverloads constructor(
             //    PlayStation symbol, or the Xbox letter.
             val ink = Color.argb((alpha * fadeFactor * 255).toInt().coerceIn(0, 255), 255, 255, 255)
             val shadow = Color.argb((alpha * fadeFactor * 140).toInt().coerceIn(0, 255), 0, 0, 0)
-            if (playStation) {
+            if (element.sub.isNotEmpty()) {
+                // Football pad: what it does, big; the pad's own name small above;
+                // what it does in defence small beneath.
+                val markY = cy - jewelR * 0.50f
+                if (playStation) {
+                    drawPsSymbol(canvas, id, cx, markY, jewelR * 0.14f, ink)
+                } else {
+                    subText.textSize = jewelR * 0.26f
+                    subText.color = ink
+                    canvas.drawText(label, cx, markY - (subText.descent() + subText.ascent()) * 0.5f, subText)
+                }
+                text.textSize = jewelR * (if (element.sub.length > 5) 0.30f else 0.36f)
+                val wordY = cy - (text.descent() + text.ascent()) * 0.5f
+                text.color = shadow
+                canvas.drawText(element.sub, cx, wordY + 1.2f * density, text)
+                text.color = ink
+                canvas.drawText(element.sub, cx, wordY, text)
+                if (element.sub2.isNotEmpty()) {
+                    subText.textSize = jewelR * (if (element.sub2.length > 6) 0.17f else 0.20f)
+                    subText.color = Color.argb((alpha * fadeFactor * 210).toInt().coerceIn(0, 255), 226, 232, 240)
+                    canvas.drawText(element.sub2, cx, cy + jewelR * 0.56f, subText)
+                }
+            } else if (playStation) {
                 val size = jewelR * 0.40f
                 drawPsSymbol(canvas, id, cx, cy + 1.2f * density, size, shadow)
                 drawPsSymbol(canvas, id, cx, cy, size, ink)
@@ -774,8 +836,8 @@ class TouchOverlayView @JvmOverloads constructor(
 
     private fun drawStick(canvas: Canvas, element: ControlElement, alpha: Float, faded: Boolean) {
         val r = radius(element)
-        val cx = centreX(element)
-        val cy = centreY(element)
+        val cx = stickX(element)
+        val cy = stickY(element)
         val fadeFactor = if (faded) 0.45f else 1f
         val position = stickPositions[element.id]
         val isDeflected = position != null
