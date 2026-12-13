@@ -113,7 +113,7 @@ class ControlLayout private constructor(
 
     companion object {
         private const val FILE_NAME = "controls.json"
-        private const val FORMAT_VERSION = 9
+        private const val FORMAT_VERSION = 10
 
         fun load(context: Context): ControlLayout {
             // The whole screen (the match is full screen, into the cutout), in
@@ -186,8 +186,8 @@ class ControlLayout private constructor(
          * the same on every phone and a wider screen only opens up the middle.
          * Nothing touches (with the touch slack) from a 592 x 336 dp window up.
          *
-         * The game's default binding, for reference: Cross pass, Circle shoot,
-         * Square lob / cross, Triangle through pass, R1 sprint, L1 change player.
+         * The game's default binding, for reference: Cross short pass, Circle lofted
+         * pass / cross, Square shoot, Triangle through pass, R1 sprint, L1 change player.
          */
         fun defaults(widthDp: Float = 800f, heightDp: Float = 360f): ControlLayout {
             val w = max(widthDp, 320f)
@@ -207,25 +207,27 @@ class ControlLayout private constructor(
             val centre = w / 2f
             // Football pad (eFootball / Dream League style): the left thumb has a
             // floating stick (TouchOverlayView: a touch anywhere on the left side
-            // starts it under the thumb), the right thumb has three big actions
-            // named by what they do, Sprint and a small Switch beside them.
+            // starts it under the thumb), the right thumb has the four face buttons
+            // named by what they do and a small Switch beside them.
             // Each action carries what it does in defence underneath.
             return ControlLayout(
                 mutableListOf(
                     // Left thumb: movement, the stick's resting place (it floats).
                     place("stick", ControlKind.STICK, 0, "LS", 150f, -140f, 170f, 0.35f),
 
-                    // Right thumb, Dream League style: three big actions in a triangle
-                    // and Sprint beside them. PES 2017's own binding.
-                    place("a", ControlKind.BUTTON, NativeBridge.A, "A", -150f, -75f, 100f, 0.55f, sub = "PASS", sub2 = "PRESS"),
-                    place("b", ControlKind.BUTTON, NativeBridge.B, "B", -65f, -170f, 100f, 0.55f, sub = "SHOOT", sub2 = "SLIDE"),
-                    place("y", ControlKind.BUTTON, NativeBridge.Y, "Y", -185f, -200f, 84f, 0.55f, sub = "THROUGH", sub2 = "KEEPER"),
+                    // Right thumb: the four face buttons as the pad's diamond, named by
+                    // PES 2017's binding: Cross short pass (and press when defending),
+                    // Circle lofted pass, Square shoot, Triangle through pass.
+                    place("a", ControlKind.BUTTON, NativeBridge.A, "A", -150f, -68f, 92f, 0.55f, sub = "PASS", sub2 = "PRESS"),
+                    place("b", ControlKind.BUTTON, NativeBridge.B, "B", -68f, -150f, 92f, 0.55f, sub = "LOB"),
+                    place("x", ControlKind.BUTTON, NativeBridge.X, "X", -232f, -150f, 92f, 0.55f, sub = "SHOOT"),
+                    place("y", ControlKind.BUTTON, NativeBridge.Y, "Y", -150f, -232f, 92f, 0.55f, sub = "THROUGH"),
+
                     // Sprint is the move stick pushed to its rim (TouchOverlayView); the button is for the editor.
-                    place("rb", ControlKind.BUTTON, NativeBridge.RB, "RB", -300f, -75f, 96f, 0.5f, visible = false, sub = "SPRINT"),
-                    place("lb", ControlKind.BUTTON, NativeBridge.LB, "LB", -285f, -90f, 72f, 0.45f, sub = "SWITCH"),
+                    place("rb", ControlKind.BUTTON, NativeBridge.RB, "RB", -340f, -230f, 80f, 0.5f, visible = false, sub = "SPRINT"),
+                    place("lb", ControlKind.BUTTON, NativeBridge.LB, "LB", -330f, -68f, 72f, 0.45f, sub = "SWITCH"),
 
                     // The rest of the pad: hidden, the editor (pencil) shows them again.
-                    place("x", ControlKind.BUTTON, NativeBridge.X, "X", -270f, -300f, 76f, 0.55f, visible = false, sub = "CROSS", sub2 = "TEAM PRESS"),
                     place("rt", ControlKind.TRIGGER, 1, "RT", -55f, -300f, 60f, 0.45f, visible = false),
                     place("lt", ControlKind.TRIGGER, 0, "LT", 44f, 76f, 56f, 0.4f, visible = false),
 
